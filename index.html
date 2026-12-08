@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Product Catalogue</title>
+  <style>
+/* Colours: change these to restyle the whole site */
+:root {
+  --bg: #faf9f7;
+  --card: #ffffff;
+  --text: #222222;
+  --muted: #666666;
+  --accent: #8a1c4a;
+  --border: #e4e0da;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+/* Header and footer */
+header, footer { text-align: center; padding: 24px 16px; }
+header { background: var(--card); border-bottom: 3px solid var(--accent); }
+header h1 { margin: 0; color: var(--accent); }
+header p { margin: 4px 0 12px; color: var(--muted); }
+footer { color: var(--muted); font-size: 14px; }
+
+/* Search bar */
+.filters {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  padding: 12px 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+.filters input, .filters select {
+  flex: 1 1 220px;
+  max-width: 360px;
+  padding: 10px;
+  font-size: 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* Product grid */
+main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+#count { color: var(--muted); }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.card img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;   /* keeps every photo the same shape */
+  cursor: pointer;
+}
+.card div { flex: 1; padding: 10px; }
+.card h2 { margin: 0; font-size: 15px; }
+.card p { margin: 2px 0 0; font-size: 13px; color: var(--muted); }
+.card .price { font-size: 15px; font-weight: 600; color: var(--text); }
+.card .button { margin: 0 10px 10px; padding: 8px; }
+
+/* Buttons */
+.button {
+  display: inline-block;
+  padding: 10px 18px;
+  background: var(--accent);
+  color: #ffffff;
+  border: 0;
+  border-radius: 6px;
+  text-align: center;
+  text-decoration: none;
+  font-size: 14px;
+  cursor: pointer;
+}
+#more { display: block; margin: 24px auto; }
+
+/* Large photo popup */
+dialog {
+  width: min(480px, 94vw);
+  border: 0;
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.7); }
+dialog img { max-width: 100%; max-height: 70vh; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1 id="store-name"></h1>
+    <p id="tagline"></p>
+    <a id="contact" class="button" target="_blank" rel="noopener" hidden>Chat on WhatsApp</a>
+  </header>
+
+  <nav class="filters">
+    <input id="search" type="search" placeholder="Search by name or code" aria-label="Search products">
+    <select id="category" aria-label="Category"><option value="">All categories</option></select>
+  </nav>
+
+  <main>
+    <p id="count"></p>
+    <div id="grid" class="grid"></div>
+    <button id="more" class="button">Show more</button>
+  </main>
+
+  <dialog id="viewer">
+    <img id="viewer-img" src="" alt="">
+    <p id="viewer-text"></p>
+    <form method="dialog"><button class="button">Close</button></form>
+  </dialog>
+
+  <footer id="footer"></footer>
+
+  <script>
+// Edit these lines with your store details.
+const STORE = {
+  name: "My Store",
+  tagline: "Wedding and festive decoration items",
+  whatsapp: "",   // with country code, digits only, e.g. "919812345678"
+  city: ""        // e.g. "Pune"
+};
+
+// One line per product. To show your selling price, fill price, e.g. price: "₹250"
+const PRODUCTS = [
+  {code: "RDI-242", name: "Velvet Ball Line", category: "Garlands & Lines", pack: "", size: "", options: [], price: "", image: "RDI-242.jpg"},
+  {code: "RDI-243", name: "Large Decor Flower", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-243.jpg"},
+  {code: "WGH-1", name: "White Garland Hanging", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "WGH-1.jpg"},
+  {code: "WGH-2", name: "White Garland Hanging", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "WGH-2.jpg"},
+  {code: "WGH-3", name: "White Garland Hanging", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "WGH-3.jpg"},
+  {code: "WGH-4", name: "White Garland Hanging", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "WGH-4.jpg"},
+  {code: "WGH-8", name: "White Garland Hanging", category: "Garlands & Lines", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "WGH-8.jpg"},
+  {code: "WGH-11", name: "White Garland Hanging", category: "Garlands & Lines", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "WGH-11.jpg"},
+  {code: "WGH-12", name: "White Garland Hanging", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "WGH-12.jpg"},
+  {code: "WGH-13", name: "White Garland Hanging", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "WGH-13.jpg"},
+  {code: "AF-234", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-234.jpg"},
+  {code: "AF-233", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-233.jpg"},
+  {code: "AF-232", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-232.jpg"},
+  {code: "AF-231", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-231.jpg"},
+  {code: "AF-230", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-230.jpg"},
+  {code: "AF-229", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-229.jpg"},
+  {code: "AF-228", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-228.jpg"},
+  {code: "AF-227", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-227.jpg"},
+  {code: "AF-225", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-225.jpg"},
+  {code: "AF-224", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-224.jpg"},
+  {code: "AF-223", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-223.jpg"},
+  {code: "AF-222", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-222.jpg"},
+  {code: "AF-221", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-221.jpg"},
+  {code: "AF-220", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-220.jpg"},
+  {code: "AF-218", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "", size: "", options: [], price: "", image: "AF-218.jpg"},
+  {code: "AF-217", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "", size: "", options: [], price: "", image: "AF-217.jpg"},
+  {code: "AF-216", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "", size: "", options: [], price: "", image: "AF-216.jpg"},
+  {code: "AF-215", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "", size: "", options: [], price: "", image: "AF-215.jpg"},
+  {code: "AF-18", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-18.jpg"},
+  {code: "AF-22", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-22.jpg"},
+  {code: "AF-68", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-68.jpg"},
+  {code: "AF-192", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-192.jpg"},
+  {code: "AF-155", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-155.jpg"},
+  {code: "AF-169", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-169.jpg"},
+  {code: "AF-173", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-173.jpg"},
+  {code: "AF-175", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-175.jpg"},
+  {code: "AF-190", name: "Flower Bunch", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "AF-190.jpg"},
+  {code: "ED-36", name: "Umbrella", category: "Umbrellas", pack: "", size: "", options: [], price: "", image: "ED-36.jpg"},
+  {code: "U-52", name: "Umbrella", category: "Umbrellas", pack: "Sold per piece", size: "", options: [], price: "", image: "U-52.jpg"},
+  {code: "U-22", name: "Umbrella", category: "Umbrellas", pack: "", size: "", options: [], price: "", image: "U-22.jpg"},
+  {code: "U-3", name: "Umbrella", category: "Umbrellas", pack: "", size: "", options: [], price: "", image: "U-3.jpg"},
+  {code: "U-2", name: "Umbrella", category: "Umbrellas", pack: "", size: "", options: [], price: "", image: "U-2.jpg"},
+  {code: "AP-957B", name: "Pot", category: "Pots & Planters", pack: "", size: "", options: [], price: "", image: "AP-957B.jpg"},
+  {code: "APGN-2", name: "Pot", category: "Pots & Planters", pack: "", size: "", options: [], price: "", image: "APGN-2.jpg"},
+  {code: "APGN-73", name: "Pot", category: "Pots & Planters", pack: "", size: "", options: [], price: "", image: "APGN-73.jpg"},
+  {code: "APGN-74", name: "Pot", category: "Pots & Planters", pack: "", size: "", options: [], price: "", image: "APGN-74.jpg"},
+  {code: "APGN-75", name: "Pot", category: "Pots & Planters", pack: "", size: "", options: [], price: "", image: "APGN-75.jpg"},
+  {code: "APGN-76", name: "Pot", category: "Pots & Planters", pack: "", size: "", options: [], price: "", image: "APGN-76.jpg"},
+  {code: "APGN-77", name: "Pot", category: "Pots & Planters", pack: "", size: "", options: [], price: "", image: "APGN-77.jpg"},
+  {code: "APGN-79", name: "Pot", category: "Pots & Planters", pack: "", size: "", options: [], price: "", image: "APGN-79.jpg"},
+  {code: "RH-3", name: "Rajasthani Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RH-3.jpg"},
+  {code: "RH-9", name: "Rajasthani Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RH-9.jpg"},
+  {code: "RH-10", name: "Rajasthani Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RH-10.jpg"},
+  {code: "RH-48", name: "Rajasthani Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RH-48.jpg"},
+  {code: "NC-2", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "26×12 Inches", options: [], price: "", image: "NC-2.jpg"},
+  {code: "NC-3", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "31×11 Inches", options: [], price: "", image: "NC-3.jpg"},
+  {code: "NC-4", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-4.jpg"},
+  {code: "NC-5", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: ["A. 24×8 Inches", "B. 27×12 Inches", "C. 29×15 Inches", "D. 33×18 Inches", "E. 40×22 Inches"], price: "", image: "NC-5.jpg"},
+  {code: "NC-6", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-6.jpg"},
+  {code: "NC-8", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-8.jpg"},
+  {code: "NC-12", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-12.jpg"},
+  {code: "NC-14", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-14.jpg"},
+  {code: "NC-15", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-15.jpg"},
+  {code: "NC-16", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-16.jpg"},
+  {code: "NC-24", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-24.jpg"},
+  {code: "NC-27", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: ["A. 22×8 Inches", "B. 24×10 Inches", "C. 29×15 Inches", "D. 32×18 Inches", "E. 36×22 Inches"], price: "", image: "NC-27.jpg"},
+  {code: "NC-28", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-28.jpg"},
+  {code: "NC-34", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-34.jpg"},
+  {code: "NC-36", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-36.jpg"},
+  {code: "NC-39", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-39.jpg"},
+  {code: "NC-49", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-49.jpg"},
+  {code: "NC-61", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-61.jpg"},
+  {code: "NC-64", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-64.jpg"},
+  {code: "NC-65", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-65.jpg"},
+  {code: "NC-71", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-71.jpg"},
+  {code: "NC-72", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-72.jpg"},
+  {code: "NC-74", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-74.jpg"},
+  {code: "NC-76", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-76.jpg"},
+  {code: "NC-82", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-82.jpg"},
+  {code: "NC-84", name: "Net Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "NC-84.jpg"},
+  {code: "ARH-8", name: "Ring Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "ARH-8.jpg"},
+  {code: "ARH-9", name: "Ring Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "ARH-9.jpg"},
+  {code: "ARH-10", name: "Ring Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "ARH-10.jpg"},
+  {code: "ARH-15", name: "Ring Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "ARH-15.jpg"},
+  {code: "FT-3", name: "Fancy Toran", category: "Torans", pack: "", size: "3 Feet", options: [], price: "", image: "FT-3.jpg"},
+  {code: "FT-5", name: "Fancy Toran", category: "Torans", pack: "Sold per piece", size: "3 Feet", options: [], price: "", image: "FT-5.jpg"},
+  {code: "FT-16", name: "Fancy Toran", category: "Torans", pack: "Sold per piece", size: "", options: [], price: "", image: "FT-16.jpg"},
+  {code: "FT-30", name: "Fancy Toran", category: "Torans", pack: "", size: "", options: [], price: "", image: "FT-30.jpg"},
+  {code: "FT-32", name: "Fancy Toran", category: "Torans", pack: "", size: "", options: [], price: "", image: "FT-32.jpg"},
+  {code: "MNH-1", name: "Fancy Toran", category: "Torans", pack: "", size: "", options: [], price: "", image: "MNH-1.jpg"},
+  {code: "MSL-3", name: "Shubh Labh Set", category: "Shubh Labh & Pooja", pack: "Pack of 10 sets", size: "", options: [], price: "", image: "MSL-3.jpg"},
+  {code: "MSL-1", name: "Shubh Labh Set", category: "Shubh Labh & Pooja", pack: "", size: "", options: [], price: "", image: "MSL-1.jpg"},
+  {code: "MSL-5", name: "Shubh Labh Set", category: "Shubh Labh & Pooja", pack: "Pack of 10 pairs", size: "", options: [], price: "", image: "MSL-5.jpg"},
+  {code: "MSL-4", name: "Shubh Labh Set", category: "Shubh Labh & Pooja", pack: "Pack of 10 pairs", size: "", options: [], price: "", image: "MSL-4.jpg"},
+  {code: "MSL-7", name: "Shubh Labh Set", category: "Shubh Labh & Pooja", pack: "", size: "", options: [], price: "", image: "MSL-7.jpg"},
+  {code: "MSL-8", name: "Shubh Labh Set", category: "Shubh Labh & Pooja", pack: "", size: "", options: [], price: "", image: "MSL-8.jpg"},
+  {code: "GT-58", name: "Marigold Toran", category: "Torans", pack: "", size: "", options: [], price: "", image: "GT-58.jpg"},
+  {code: "GT-56", name: "Marigold Toran", category: "Torans", pack: "", size: "", options: [], price: "", image: "GT-56.jpg"},
+  {code: "GT-1", name: "Marigold Toran", category: "Torans", pack: "", size: "", options: [], price: "", image: "GT-1.jpg"},
+  {code: "GT-11", name: "Marigold Toran", category: "Torans", pack: "", size: "", options: [], price: "", image: "GT-11.jpg"},
+  {code: "GT-12", name: "Marigold Toran", category: "Torans", pack: "", size: "", options: [], price: "", image: "GT-12.jpg"},
+  {code: "KH-1", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-1.jpg"},
+  {code: "KH-11", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "16×9 inches", options: [], price: "", image: "KH-11.jpg"},
+  {code: "KH-15", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-15.jpg"},
+  {code: "KH-20", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "KH-20.jpg"},
+  {code: "KH-24", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-24.jpg"},
+  {code: "KH-26", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "KH-26.jpg"},
+  {code: "KH-32", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-32.jpg"},
+  {code: "KH-36", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-36.jpg"},
+  {code: "KH-41", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-41.jpg"},
+  {code: "KH-39", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-39.jpg"},
+  {code: "KH-49", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-49.jpg"},
+  {code: "KH-52", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "KH-52.jpg"},
+  {code: "KH-64", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-64.jpg"},
+  {code: "KH-17", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "KH-17.jpg"},
+  {code: "KH-3", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "KH-3.jpg"},
+  {code: "GFH-1", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-1.jpg"},
+  {code: "GFH-2", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-2.jpg"},
+  {code: "GFH-3", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "GFH-3.jpg"},
+  {code: "GFH-4", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "GFH-4.jpg"},
+  {code: "GFH-6", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "GFH-6.jpg"},
+  {code: "GFH-11", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "GFH-11.jpg"},
+  {code: "GFH-14", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "42×9 Inches", options: [], price: "", image: "GFH-14.jpg"},
+  {code: "GFH-15", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-15.jpg"},
+  {code: "GFH-16", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-16.jpg"},
+  {code: "GFH-20", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-20.jpg"},
+  {code: "GFH-21", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-21.jpg"},
+  {code: "GFH-23", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-23.jpg"},
+  {code: "GFH-24", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-24.jpg"},
+  {code: "GFH-27", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "GFH-27.jpg"},
+  {code: "GFH-28", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "GFH-28.jpg"},
+  {code: "GFH-29", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "GFH-29.jpg"},
+  {code: "GFH-32", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "GFH-32.jpg"},
+  {code: "GFH-33", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-33.jpg"},
+  {code: "GFH-34", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-34.jpg"},
+  {code: "GFH-35", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-35.jpg"},
+  {code: "GFH-36", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-36.jpg"},
+  {code: "GFH-39", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "GFH-39.jpg"},
+  {code: "GFH-43", name: "Marigold Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "GFH-43.jpg"},
+  {code: "3F-18", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "22 Inches", options: [], price: "", image: "3F-18.jpg"},
+  {code: "3F-21", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "4 feet", options: [], price: "", image: "3F-21.jpg"},
+  {code: "3F-22", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "32×3 Inches", options: [], price: "", image: "3F-22.jpg"},
+  {code: "3F-26", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 pcs", size: "16×6 Inches", options: [], price: "", image: "3F-26.jpg"},
+  {code: "3F-38", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "17×11 Inches", options: [], price: "", image: "3F-38.jpg"},
+  {code: "3F-40", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "3 feet", options: [], price: "", image: "3F-40.jpg"},
+  {code: "3F-58", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 pcs", size: "20×3.5 Inches", options: [], price: "", image: "3F-58.jpg"},
+  {code: "3F-59", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "3 Feet", options: [], price: "", image: "3F-59.jpg"},
+  {code: "3F-81", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "3 Feet", options: [], price: "", image: "3F-81.jpg"},
+  {code: "3F-97", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "3F-97.jpg"},
+  {code: "3F-98", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "3F-98.jpg"},
+  {code: "3F-100", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "3F-100.jpg"},
+  {code: "3F-105", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "3F-105.jpg"},
+  {code: "3F-108", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "3F-108.jpg"},
+  {code: "3F-120", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "3F-120.jpg"},
+  {code: "3F-121", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "3F-121.jpg"},
+  {code: "3F-126", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "3F-126.jpg"},
+  {code: "3F-127", name: "Hanging Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "3F-127.jpg"},
+  {code: "FRM-35", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-35.jpg"},
+  {code: "FRM-37", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-37.jpg"},
+  {code: "FRM-38", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-38.jpg"},
+  {code: "FRM-39", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-39.jpg"},
+  {code: "FRM-40", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-40.jpg"},
+  {code: "FRM-55", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-55.jpg"},
+  {code: "FRM-58", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-58.jpg"},
+  {code: "FRM-60", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 100 pcs", size: "", options: [], price: "", image: "FRM-60.jpg"},
+  {code: "FRM-62", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-62.jpg"},
+  {code: "FRM-76", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-76.jpg"},
+  {code: "FRM-80", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-80.jpg"},
+  {code: "FRM-81", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-81.jpg"},
+  {code: "FRM-82", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-82.jpg"},
+  {code: "FRM-86", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-86.jpg"},
+  {code: "FRM-87", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-87.jpg"},
+  {code: "FRM-170", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-170.jpg"},
+  {code: "FRM-171", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-171.jpg"},
+  {code: "FRM-172", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 50 pcs", size: "", options: [], price: "", image: "FRM-172.jpg"},
+  {code: "FRM-173", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-173.jpg"},
+  {code: "FRM-174", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-174.jpg"},
+  {code: "FRM-175", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-175.jpg"},
+  {code: "FRM-176", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-176.jpg"},
+  {code: "FRM-177", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-177.jpg"},
+  {code: "FRM-178", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-178.jpg"},
+  {code: "FRM-179", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-179.jpg"},
+  {code: "FRM-180", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-180.jpg"},
+  {code: "FRM-181", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-181.jpg"},
+  {code: "FRM-211", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-211.jpg"},
+  {code: "FRM-212", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-212.jpg"},
+  {code: "FRM-215", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-215.jpg"},
+  {code: "FRM-217", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-217.jpg"},
+  {code: "FRM-219", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-219.jpg"},
+  {code: "FRM-223", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 120 pcs", size: "", options: [], price: "", image: "FRM-223.jpg"},
+  {code: "FRM-226", name: "Flower Heads", category: "Loose Flower Heads", pack: "Pack of 50 pcs", size: "", options: [], price: "", image: "FRM-226.jpg"},
+  {code: "FRM-11", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "FRM-11.jpg"},
+  {code: "FRM-12", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "FRM-12.jpg"},
+  {code: "FRM-14", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-14.jpg"},
+  {code: "FRM-16", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-16.jpg"},
+  {code: "FRM-17", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-17.jpg"},
+  {code: "FRM-18", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-18.jpg"},
+  {code: "FRM-21", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-21.jpg"},
+  {code: "FRM-31", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "FRM-31.jpg"},
+  {code: "FRM-42", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: ["A. Small Patti", "B. Big Patti"], price: "", image: "FRM-42.jpg"},
+  {code: "FRM-43", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-43.jpg"},
+  {code: "FRM-48", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-48.jpg"},
+  {code: "FRM-50", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-50.jpg"},
+  {code: "FRM-184", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-184.jpg"},
+  {code: "FRM-185", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per piece", size: "", options: [], price: "", image: "FRM-185.jpg"},
+  {code: "FRM-201", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per piece", size: "", options: [], price: "", image: "FRM-201.jpg"},
+  {code: "FRM-202", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per piece", size: "", options: [], price: "", image: "FRM-202.jpg"},
+  {code: "FRM-205", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-205.jpg"},
+  {code: "FRM-36", name: "Flower Heads", category: "Loose Flower Heads", pack: "Sold per piece", size: "", options: [], price: "", image: "FRM-36.jpg"},
+  {code: "FRM-41", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per piece", size: "", options: ["A. 5 Stick", "B. 7 Stick", "C. 9 Stick"], price: "", image: "FRM-41.jpg"},
+  {code: "JLH-1", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "26x4 Inches", options: [], price: "", image: "JLH-1.jpg"},
+  {code: "JLH-2", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "23x6 Inches", options: [], price: "", image: "JLH-2.jpg"},
+  {code: "JLH-3", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "JLH-3.jpg"},
+  {code: "JLH-4", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "19x8 Inches", options: [], price: "", image: "JLH-4.jpg"},
+  {code: "JLH-5", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "19x4.5 Inches", options: [], price: "", image: "JLH-5.jpg"},
+  {code: "JLH-6", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "13x5 Inches", options: [], price: "", image: "JLH-6.jpg"},
+  {code: "JLH-7", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "30x4 Inches", options: [], price: "", image: "JLH-7.jpg"},
+  {code: "JLH-8", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "15x4 Inches", options: [], price: "", image: "JLH-8.jpg"},
+  {code: "JLH-10", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "27x4.5 Inches", options: [], price: "", image: "JLH-10.jpg"},
+  {code: "JLH-11", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "12x4 Inches", options: [], price: "", image: "JLH-11.jpg"},
+  {code: "JLH-12", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "30x4 Inches", options: [], price: "", image: "JLH-12.jpg"},
+  {code: "JLH-13", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pairs", size: "9x4 Inches", options: [], price: "", image: "JLH-13.jpg"},
+  {code: "JLH-14", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "16x4 Inches", options: [], price: "", image: "JLH-14.jpg"},
+  {code: "JLH-17", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "30x4 Inches", options: [], price: "", image: "JLH-17.jpg"},
+  {code: "JLH-18", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "34x4 Inches", options: [], price: "", image: "JLH-18.jpg"},
+  {code: "JLH-19", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "38x5 Inches", options: [], price: "", image: "JLH-19.jpg"},
+  {code: "JLH-23", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "30x4 Inches", options: [], price: "", image: "JLH-23.jpg"},
+  {code: "JLH-24", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "14x4 Inches", options: [], price: "", image: "JLH-24.jpg"},
+  {code: "JLH-25", name: "Lotus Hanging", category: "Hangings", pack: "", size: "", options: [], price: "", image: "JLH-25.jpg"},
+  {code: "JLH-32", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "8x6 Inches", options: [], price: "", image: "JLH-32.jpg"},
+  {code: "JLH-39", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "JLH-39.jpg"},
+  {code: "JLH-42", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "JLH-42.jpg"},
+  {code: "JLH-45", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "JLH-45.jpg"},
+  {code: "JLH-48", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "JLH-48.jpg"},
+  {code: "JLH-49", name: "Lotus Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "JLH-49.jpg"},
+  {code: "FRM-51", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-51.jpg"},
+  {code: "FRM-59", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-59.jpg"},
+  {code: "FRM-90", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-90.jpg"},
+  {code: "FRM-3", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-3.jpg"},
+  {code: "FRM-2", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-2.jpg"},
+  {code: "FRM-4", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-4.jpg"},
+  {code: "FRM-6", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-6.jpg"},
+  {code: "FRM-7", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-7.jpg"},
+  {code: "FRM-10", name: "Leaves & Craft Material", category: "Leaves, Sticks & Craft Material", pack: "Sold per kg", size: "", options: [], price: "", image: "FRM-10.jpg"},
+  {code: "RDI-01", name: "Kite Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: ["A. 11×7 Inches", "B. 13×9 Inches", "C. 16×12 Inches", "D. 19×15 Inches", "E. 22×18 Inches", "F. 25×21 Inches"], price: "", image: "RDI-01.jpg"},
+  {code: "RDI-02", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-02.jpg"},
+  {code: "RDI-04", name: "Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "RDI-04.jpg"},
+  {code: "RDI-05", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 10 lines", size: "", options: [], price: "", image: "RDI-05.jpg"},
+  {code: "RDI-06", name: "Mehendi Name Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-06.jpg"},
+  {code: "RDI-07", name: "Shadi Wala Ghar Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-07.jpg"},
+  {code: "RDI-08", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-08.jpg"},
+  {code: "RDI-09", name: "Haldi Name Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-09.jpg"},
+  {code: "RDI-11", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-11.jpg"},
+  {code: "RDI-12", name: "Kathputli Puppet Pair", category: "Props & Supplies", pack: "", size: "", options: [], price: "", image: "RDI-12.jpg"},
+  {code: "RDI-14", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-14.jpg"},
+  {code: "RDI-15", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "RDI-15.jpg"},
+  {code: "RDI-18", name: "Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "RDI-18.jpg"},
+  {code: "RDI-19", name: "Hanging", category: "Hangings", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "RDI-19.jpg"},
+  {code: "RDI-23", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-23.jpg"},
+  {code: "RDI-30", name: "Artificial Flower", category: "Artificial Flowers & Leaves", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-30.jpg"},
+  {code: "RDI-31", name: "Artificial Flower", category: "Artificial Flowers & Leaves", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-31.jpg"},
+  {code: "RDI-32", name: "Artificial Flower", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-32.jpg"},
+  {code: "RDI-33", name: "Artificial Flower", category: "Artificial Flowers & Leaves", pack: "", size: "", options: [], price: "", image: "RDI-33.jpg"},
+  {code: "RDI-34", name: "Genda Lines", category: "Garlands & Lines", pack: "Pack of 5 lines", size: "", options: [], price: "", image: "RDI-34.jpg"},
+  {code: "RDI-37", name: "Leaf Lines", category: "Artificial Flowers & Leaves", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "RDI-37.jpg"},
+  {code: "RDI-39", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 5 lines", size: "", options: [], price: "", image: "RDI-39.jpg"},
+  {code: "RDI-40", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-40.jpg"},
+  {code: "RDI-42", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-42.jpg"},
+  {code: "RDI-43", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-43.jpg"},
+  {code: "RDI-44", name: "Decor Line", category: "Garlands & Lines", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-44.jpg"},
+  {code: "RDI-45", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-45.jpg"},
+  {code: "RDI-46", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-46.jpg"},
+  {code: "RDI-50", name: "Mehendi Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-50.jpg"},
+  {code: "RDI-52", name: "Haldi Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-52.jpg"},
+  {code: "RDI-53", name: "Shadi Wala Ghar Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-53.jpg"},
+  {code: "RDI-55", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 12 lines", size: "", options: [], price: "", image: "RDI-55.jpg"},
+  {code: "RDI-56", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 10 pcs", size: "", options: [], price: "", image: "RDI-56.jpg"},
+  {code: "RDI-59", name: "Shadi Wala Ghar Hanging", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-59.jpg"},
+  {code: "RDI-60", name: "Haldi Hanging", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-60.jpg"},
+  {code: "RDI-61", name: "Mehendi Hanging", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-61.jpg"},
+  {code: "RDI-67", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 10 pcs", size: "", options: [], price: "", image: "RDI-67.jpg"},
+  {code: "RDI-68", name: "Hanging", category: "Hangings", pack: "Pack of 25 pcs", size: "", options: [], price: "", image: "RDI-68.jpg"},
+  {code: "RDI-70", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-70.jpg"},
+  {code: "RDI-72", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-72.jpg"},
+  {code: "RDI-74", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-74.jpg"},
+  {code: "RDI-75", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-75.jpg"},
+  {code: "RDI-79", name: "Haldi Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-79.jpg"},
+  {code: "RDI-80", name: "Shubh Vivah Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-80.jpg"},
+  {code: "RDI-81", name: "Mehendi Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-81.jpg"},
+  {code: "RDI-83", name: "Artificial Flower", category: "Artificial Flowers & Leaves", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-83.jpg"},
+  {code: "RDI-92", name: "Green Wall Mat", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-92.jpg"},
+  {code: "RDI-93", name: "Pampas Stick", category: "Artificial Flowers & Leaves", pack: "", size: "", options: [], price: "", image: "RDI-93.jpg"},
+  {code: "RDI-94", name: "Pampas Stick", category: "Artificial Flowers & Leaves", pack: "", size: "", options: [], price: "", image: "RDI-94.jpg"},
+  {code: "RDI-101", name: "Crystal Line", category: "Garlands & Lines", pack: "Pack of 1 pcs", size: "", options: [], price: "", image: "RDI-101.jpg"},
+  {code: "RDI-99", name: "Fibre Crystal Line", category: "Garlands & Lines", pack: "Pack of 10 pcs", size: "", options: [], price: "", image: "RDI-99.jpg"},
+  {code: "RDI-100", name: "Engagement Sign", category: "Hangings", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-100.jpg"},
+  {code: "RDI-114", name: "Decorative Dove", category: "Props & Supplies", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-114.jpg"},
+  {code: "RDI-118", name: "Mehendi Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-118.jpg"},
+  {code: "RDI-119", name: "Haldi Sign", category: "Event Signs", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-119.jpg"},
+  {code: "RDI-121", name: "Mirror Entry Sheet", category: "Props & Supplies", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-121.jpg"},
+  {code: "RDI-124", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-124.jpg"},
+  {code: "RDI-127", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-127.jpg"},
+  {code: "RDI-129", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-129.jpg"},
+  {code: "RDI-142", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-142.jpg"},
+  {code: "RDI-143", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-143.jpg"},
+  {code: "RDI-144", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-144.jpg"},
+  {code: "RDI-145", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-145.jpg"},
+  {code: "RDI-150", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 5 lines", size: "", options: [], price: "", image: "RDI-150.jpg"},
+  {code: "RDI-158", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-158.jpg"},
+  {code: "RDI-160", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-160.jpg"},
+  {code: "RDI-171", name: "Hanging", category: "Hangings", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-171.jpg"},
+  {code: "RDI-173", name: "Dry Palm Leaf", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-173.jpg"},
+  {code: "RDI-174", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 10 lines", size: "", options: [], price: "", image: "RDI-174.jpg"},
+  {code: "RDI-175", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-175.jpg"},
+  {code: "RDI-178", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 10 lines", size: "", options: [], price: "", image: "RDI-178.jpg"},
+  {code: "RDI-179", name: "Hanging", category: "Hangings", pack: "Pack of 10 pcs", size: "", options: [], price: "", image: "RDI-179.jpg"},
+  {code: "RDI-180", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 10 lines", size: "", options: [], price: "", image: "RDI-180.jpg"},
+  {code: "RDI-191", name: "Hanging Lamp Shade", category: "Props & Supplies", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-191.jpg"},
+  {code: "RDI-194", name: "Hanging", category: "Hangings", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-194.jpg"},
+  {code: "RDI-195", name: "Artificial Flower", category: "Artificial Flowers & Leaves", pack: "Pack of 1 pcs", size: "", options: [], price: "", image: "RDI-195.jpg"},
+  {code: "RDI-204", name: "Leaf Fence", category: "Props & Supplies", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-204.jpg"},
+  {code: "RDI-208", name: "Hanging", category: "Hangings", pack: "Pack of 12 pcs", size: "", options: [], price: "", image: "RDI-208.jpg"},
+  {code: "RDI-214", name: "Artificial Flower", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-214.jpg"},
+  {code: "RDI-220", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 5 pcs", size: "", options: [], price: "", image: "RDI-220.jpg"},
+  {code: "RDI-222", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 10 pcs", size: "", options: [], price: "", image: "RDI-222.jpg"},
+  {code: "RDI-224", name: "Artificial Flower", category: "Artificial Flowers & Leaves", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-224.jpg"},
+  {code: "RDI-230", name: "Decor Line", category: "Garlands & Lines", pack: "Pack of 1 pcs", size: "", options: [], price: "", image: "RDI-230.jpg"},
+  {code: "RDI-231", name: "Decor Line", category: "Garlands & Lines", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-231.jpg"},
+  {code: "RDI-233", name: "Floral Foam", category: "Props & Supplies", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-233.jpg"},
+  {code: "RDI-236", name: "Ball Line", category: "Garlands & Lines", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-236.jpg"},
+  {code: "RDI-237", name: "Tassel Line", category: "Garlands & Lines", pack: "Sold per piece", size: "", options: [], price: "", image: "RDI-237.jpg"}
+];
+
+const PAGE = 40;          // products shown at a time
+let shown = PAGE;
+
+const $ = id => document.getElementById(id);
+const wa = text => `https://wa.me/${STORE.whatsapp}?text=${encodeURIComponent(text)}`;
+
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+}
+
+function card(p) {
+  const box = el("article", "", "card");
+
+  const img = el("img");
+  img.src = "images/thumb/" + p.image;
+  img.alt = `${p.name} ${p.code}`;
+  img.loading = "lazy";
+  img.width = 320;
+  img.height = 400;
+  img.onclick = () => {
+    $("viewer-img").src = "images/full/" + p.image;
+    $("viewer-img").alt = img.alt;
+    $("viewer-text").textContent = img.alt;
+    $("viewer").showModal();
+  };
+
+  const info = el("div");
+  info.append(el("h2", p.name), el("p", "Code: " + p.code));
+  if (p.pack) info.append(el("p", p.pack));
+  if (p.size) info.append(el("p", "Size: " + p.size));
+  if (p.options.length) info.append(el("p", "Options: " + p.options.join(", ")));
+  if (p.price) info.append(el("p", p.price, "price"));
+  box.append(img, info);
+
+  if (STORE.whatsapp) {
+    const link = el("a", "Enquire", "button");
+    link.href = wa(`Hello, I am interested in ${p.name} (${p.code}).`);
+    link.target = "_blank";
+    link.rel = "noopener";
+    box.append(link);
+  }
+  return box;
+}
+
+function render() {
+  const q = $("search").value.trim().toLowerCase();
+  const cat = $("category").value;
+  const list = PRODUCTS.filter(p =>
+    (!cat || p.category === cat) &&
+    `${p.name} ${p.code} ${p.category}`.toLowerCase().includes(q));
+
+  $("grid").replaceChildren(...list.slice(0, shown).map(card));
+  $("count").textContent = list.length ? `${list.length} products` : "No products found";
+  $("more").hidden = list.length <= shown;
+}
+
+document.title = STORE.name;
+$("store-name").textContent = STORE.name;
+$("tagline").textContent = STORE.tagline;
+$("footer").textContent = [STORE.name, STORE.city].filter(Boolean).join(" · ");
+if (STORE.whatsapp) {
+  $("contact").href = wa("Hello, I would like to know about your products.");
+  $("contact").hidden = false;
+}
+[...new Set(PRODUCTS.map(p => p.category))].sort()
+  .forEach(c => $("category").add(new Option(c, c)));
+
+$("search").oninput = $("category").onchange = () => { shown = PAGE; render(); };
+$("more").onclick = () => { shown += PAGE; render(); };
+render();
+  </script>
+</body>
+</html>
